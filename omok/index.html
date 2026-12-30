@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="탁오목">
+<meta name="apple-mobile-web-app-title" content="TakOmok">
 <meta name="theme-color" content="#b9c8be">
 <meta name="robots" content="noindex, nofollow">
-<title>OmoK 탁오목</title>
+<title>TakOmok</title>
 <link rel="icon" href="data:,">
 <style>
 :root {
@@ -42,7 +42,9 @@ button.primary { background: var(--ink); border-color: var(--ink); color: #fff; 
   button:hover:not(:disabled) { border-color: var(--ink); }
   button.primary:hover { background: #33433c; }
 }
-:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
+/* 초점 테두리는 키보드로 조작할 때만 보인다 */
+:focus { outline: none; }
+.kbd :focus-visible { outline: 3px solid var(--ink-soft); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 /* 대국 화면: 세로 화면은 위아래, 가로 화면은 옆으로 */
@@ -105,7 +107,7 @@ dialog {
 }
 dialog::backdrop { background: #1c262280; }
 .pad { padding: 24px; display: grid; gap: 18px; }
-h1 { font-size: 34px; line-height: 1.1; font-weight: 800; }
+h1 { font-size: 34px; line-height: 1.1; font-weight: 800; text-align: center; }
 h2 { font-size: 22px; line-height: 1.3; }
 .seats { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .seat { display: flex; align-items: center; gap: 10px; }
@@ -121,7 +123,8 @@ h2 { font-size: 22px; line-height: 1.3; }
 .seg input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .seg span { display: grid; place-items: center; min-height: 42px; border-radius: 7px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
 .seg input:checked + span { background: #fff; color: var(--ink); box-shadow: 0 1px 3px #1c262240; }
-.seg input:focus-visible + span { outline: 3px solid var(--seal); }
+.seat input:focus { border-color: var(--ink); }
+.kbd .seg input:focus-visible + span { outline: 3px solid var(--ink-soft); }
 .opts { display: grid; gap: 10px; }
 #ruleHint { font-size: 14px; color: var(--ink-soft); }
 .scoreLine { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -178,7 +181,7 @@ h2 { font-size: 22px; line-height: 1.3; }
 
 <dialog id="start" aria-labelledby="startTitle">
   <form class="pad" id="setup" autocomplete="off">
-    <h1 id="startTitle">OmoK 탁오목</h1>
+    <h1 id="startTitle">TakOmok</h1>
     <div class="seats">
       <div>
         <div class="seat"><i class="stone b"></i><input id="nameB" maxlength="10" aria-label="흑을 잡을 사람 이름"></div>
@@ -201,6 +204,9 @@ h2 { font-size: 22px; line-height: 1.3; }
       <fieldset class="opt" aria-label="무르기"><span>무르기</span><div class="seg">
         <label><input type="radio" name="undo" value="1"><span>허용</span></label>
         <label><input type="radio" name="undo" value="0"><span>금지</span></label></div></fieldset>
+      <fieldset class="opt" aria-label="마지막 수 표시"><span>마지막 수</span><div class="seg">
+        <label><input type="radio" name="last" value="1"><span>표시</span></label>
+        <label><input type="radio" name="last" value="0"><span>숨김</span></label></div></fieldset>
       <fieldset class="opt" aria-label="소리"><span>소리</span><div class="seg">
         <label><input type="radio" name="sound" value="1"><span>켬</span></label>
         <label><input type="radio" name="sound" value="0"><span>끔</span></label></div></fieldset>
@@ -300,7 +306,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ---------- 저장 ---------- */
 const KEY = 'omok.v1';
-const cfg = { rule: 'normal', over: 0, time: 0, undo: 1, sound: 1 };
+const cfg = { rule: 'free', over: 1, time: 0, undo: 1, last: 0, sound: 1 };
 const people = [{ name: '플레이어 1', wins: 0 }, { name: '플레이어 2', wins: 0 }];
 let black = 0, draws = 0;
 let board = new Int8Array(N * N), moves = [], over = null, playing = false, left = 0;
@@ -314,6 +320,8 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (!s) return [];
+    // 예전 버전의 저장값은 두던 판이 없을 때만 새 기본 룰로 맞춘다
+    if (s.cfg.last === undefined && !s.moves.length) { delete s.cfg.rule; delete s.cfg.over; }
     Object.assign(cfg, s.cfg);
     s.people.forEach((p, i) => Object.assign(people[i], p));
     black = s.black; draws = s.draws; left = s.left;
@@ -600,7 +608,7 @@ function paint() {
       g.beginPath(); g.arc(X(i % N), Y(Math.floor(i / N)), R * .98, 0, 7); g.stroke();
     }
     g.globalAlpha = 1;
-  } else if (last !== undefined) {
+  } else if (cfg.last && last !== undefined) {
     g.fillStyle = '#d8412e'; g.beginPath(); g.arc(X(last % N), Y(Math.floor(last / N)), u * .13, 0, 7); g.fill();
   }
 
@@ -683,6 +691,9 @@ cv.addEventListener('keydown', e => {
 $('fit').onclick = fitView;
 new ResizeObserver(resize).observe($('stage'));
 addEventListener('pagehide', save);
+
+addEventListener('keydown', () => document.documentElement.classList.add('kbd'), true);
+addEventListener('pointerdown', () => document.documentElement.classList.remove('kbd'), true);
 
 /* ---------- 시작 ---------- */
 const saved = load(), savedLeft = left;
