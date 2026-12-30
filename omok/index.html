@@ -626,11 +626,6 @@ function cellAt({ x, y }) {
   const c = Math.round((x - view.x) / cell() - EDGE), r = Math.round((y - view.y) / cell() - EDGE);
   return r < 0 || c < 0 || r >= N || c >= N ? -1 : r * N + c;
 }
-function pick(i) { // 첫 번째 선택은 미리보기, 같은 자리를 다시 선택하면 확정
-  if (!playing || over || i < 0 || board[i]) { if (ghost >= 0) { ghost = -1; render(); } return; }
-  if (ghost === i || banned.has(i)) return place(i);
-  ghost = i; say('같은 자리를 한 번 더 누르면 놓입니다'); draw();
-}
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   try { cv.setPointerCapture(e.pointerId); } catch { /* 이미 끝난 포인터 */ }
@@ -664,7 +659,7 @@ cv.addEventListener('pointerup', e => {
   press = null;
   if (!tap) return;
   const i = cellAt(at);
-  if (e.pointerType === 'mouse') { if (i >= 0) place(i); } else pick(i);
+  if (i >= 0) place(i);
 });
 cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (!pts.size) press = null; });
 cv.addEventListener('pointerleave', () => { if (hover >= 0) { hover = -1; draw(); } });
